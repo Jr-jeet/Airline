@@ -1,0 +1,137 @@
+# Airline Customer Loyalty Analysis
+create database airline ;
+show global variables like  'local-infile';
+set global local-infile=1;
+
+CREATE TABLE CF
+(
+    Loyalty_Number BIGINT,
+    `Year` SMALLINT,
+    `Month` TINYINT,
+    Total_Flights INT,
+    Distance INT,
+    Points_Accumulated INT,
+    Points_Redeemed INT,
+    Dollar_Cost_Points_Redeemed DECIMAL(12,2)
+);
+
+CREATE TABLE CL
+(
+    Loyalty_Number BIGINT PRIMARY KEY,
+    Country VARCHAR(100),
+    Province VARCHAR(100),
+    City VARCHAR(100),
+    Postal_Code VARCHAR(20),
+    Gender VARCHAR(20),
+    Education VARCHAR(50),
+    Salary DECIMAL(12,2),
+    Marital_Status VARCHAR(30),
+    Loyalty_Card VARCHAR(30),
+    CLV DECIMAL(12,2),
+    Enrollment_Type VARCHAR(100),
+    Enrollment_Year SMALLINT,
+    Enrollment_Month TINYINT,
+    Cancellation_Year SMALLINT,
+    Cancellation_Month TINYINT
+);
+
+use airline
+load data local infile 'C:\Users\VIRAJ KUMAR\Downloads\Customer Flight Activity_clean'
+into table CL
+fields terminated by ','
+enclosed by '"'
+lines terminated by '\r\n'
+ignore 1 lines;
+
+load data local infile 'C:\Users\VIRAJ KUMAR\Downloads\Customer Loyalty Activity_clean'
+into table CF
+fields terminated by ','
+enclosed by '"'
+lines terminated by '\r\n'
+ignore 1 lines;
+ Customers with cancellation records
+SELECT COUNT(*) AS cancelled_customers
+FROM CL
+WHERE Cancellation_Year IS NOT NULL;
+
+ Percentage of customers with cancellation records
+SELECT ROUND(100 * SUM(Cancellation_Year IS NOT NULL) / COUNT(*), 2) AS cancel_pct
+FROM CL;
+
+ Loyalty card with the most cancellations
+SELECT Loyalty_Card, COUNT(*) AS cancellations
+FROM CL
+WHERE Cancellation_Year IS NOT NULL
+GROUP BY Loyalty_Card
+ORDER BY cancellations DESC
+LIMIT 1;
+
+ Enrollment year with the highest cancellation count
+SELECT Enrollment_Year, COUNT(*) AS cancellations
+FROM CL
+WHERE Cancellation_Year IS NOT NULL
+GROUP BY Enrollment_Year
+ORDER BY cancellations DESC
+LIMIT 1;
+
+ Total points accumulated
+SELECT SUM(Points_Accumulated) AS total_points
+FROM CF;
+
+-. High-value customers (CLV above average)
+SELECT Loyalty_Number, City, Loyalty_Card, CLV
+FROM CL
+WHERE CLV > (SELECT AVG(CLV) FROM CL)
+ORDER BY CLV DESC;
+
+
+SELECT Loyalty_Number, City, Loyalty_Card, CLV
+FROM CL
+ORDER BY CLV DESC
+LIMIT 10;
+
+Average salary
+SELECT ROUND(AVG(Salary), 2) AS avg_salary
+FROM CL;
+
+Total flights
+SELECT SUM(Total_Flights) AS total_flights
+FROM CF;
+
+SELECT f.Loyalty_Number,
+       SUM(f.Total_Flights) AS total_flights,
+       l.CLV,
+       l.Loyalty_Card
+FROM Customer_Flight_Activity f
+JOIN Customer_Loyalty_History l
+  ON f.Loyalty_Number = l.Loyalty_Number
+GROUP BY f.Loyalty_Number, l.CLV, l.Loyalty_Card
+ORDER BY total_flights DESC
+LIMIT 10;
+SELECT
+    `Loyalty Card`,
+
+    COUNT(*) AS Total_Customers,
+
+    SUM(
+        CASE
+            WHEN `Cancellation Year` IS NOT NULL
+            THEN 1
+            ELSE 0
+        END
+    ) AS Cancelled_Customers,
+
+    ROUND(
+        SUM(
+            CASE
+                WHEN `Cancellation Year` IS NOT NULL
+                THEN 1
+                ELSE 0
+            END
+        ) * 100.0 / COUNT(*),
+        2
+    ) AS Cancellation_Percentage
+
+FROM customer_loyalty_history
+
+GROUP BY `Loyalty Card`;
